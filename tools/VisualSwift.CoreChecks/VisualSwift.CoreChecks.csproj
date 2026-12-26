@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\src\VisualSwift.VisualStudio\SwiftEditorTools.cs" Link="SwiftEditorTools.cs" />
+    <Compile Include="..\..\src\VisualSwift.VisualStudio\SwiftDoctor.cs" Link="SwiftDoctor.cs" />
+    <Compile Include="..\..\src\VisualSwift.VisualStudio\EditorOptions.cs" Link="EditorOptions.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="..\..\src\VisualSwift.VisualStudio\SwiftSettings.cs" Link="SwiftSettings.cs" />
     <Compile Include="..\..\src\VisualSwift.VisualStudio\Toolchain.cs" Link="Toolchain.cs" />

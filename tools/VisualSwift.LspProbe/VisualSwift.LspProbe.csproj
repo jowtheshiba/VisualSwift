@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\src\VisualSwift.VisualStudio\EditorOptions.cs" Link="EditorOptions.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="..\..\src\VisualSwift.VisualStudio\LspInputStream.cs" Link="LspInputStream.cs" />
     <Compile Include="..\..\src\VisualSwift.VisualStudio\SwiftCodeActions.cs" Link="SwiftCodeActions.cs" />

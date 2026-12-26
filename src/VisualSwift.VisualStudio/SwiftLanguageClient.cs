@@ -86,6 +86,7 @@ namespace VisualSwift
                     }
                     catch { job.Dispose(); process.Dispose(); throw; }
                 }, (root, state, failure) => { bins.TryGetValue(root, out var bin); SwiftRuntime.SetServer(state, bin, root, failure); });
+                broker.ReadEditor = SwiftSettings.Default.ReadEditor;
                 return new SwiftBrokerConnection(broker);
             }
             catch (Exception error)
@@ -327,7 +328,7 @@ namespace VisualSwift
             if (methodName == "initialize" && result?["capabilities"] is JObject capabilities) capabilities["hoverProvider"] = false;
             if (hints != null && result is JArray inlayHints) result = hints.Filter(inlayHints);
             if (methodName == "textDocument/codeAction") result = await CodeActions.CompleteAsync(result);
-            PrototypeLog.Write("response " + methodName + " " + result?.ToString(Newtonsoft.Json.Formatting.None));
+            PrototypeLog.Write("response " + methodName);
             return result;
         }
 

@@ -31,6 +31,7 @@ namespace VisualSwift
         private bool disposed;
         public Stream Input => input;
         public Stream Output => output;
+        internal Func<string, EditorOptions> ReadEditor { get; set; }
 
         public SwiftLspBroker(IEnumerable<string> roots, Func<string, CancellationToken, Task<SwiftLspEndpoint>> start, Action<string, string, string> status = null)
         {
@@ -110,6 +111,20 @@ namespace VisualSwift
                     var destination = Route(message["params"]);
                     if (destination == null) throw new InvalidOperationException("No Swift language server is available.");
                     var forwarded = (JObject)message.DeepClone();
+                    if (method.StartsWith("textDocument/semanticTokens/", StringComparison.Ordinal) && !destination.Options.AllSymbols)
+                    {
+                        if (!destination.Options.AnySymbols)
+                        {
+                            Reply(id, new JObject { ["data"] = new JArray() });
+                            return;
+                        }
+                        // Server deltas refer to the unfiltered token array. Return a full result instead.
+                        if (method == "textDocument/semanticTokens/full/delta")
+                        {
+                            forwarded["method"] = "textDocument/semanticTokens/full";
+                            (forwarded["params"] as JObject)?.Remove("previousResultId");
+                        }
+                    }
                     Unwrap(forwarded["params"], destination);
                     if (id != null) requests[id.ToString()] = destination;
                     await destination.ForwardAsync(forwarded).ConfigureAwait(false);
@@ -141,6 +156,7 @@ namespace VisualSwift
                     status?.Invoke(root, "Starting", null);
                     var endpoint = await start(root, lifetime.Token).ConfigureAwait(false);
                     session = new Session(this, root, initialized.Count, endpoint);
+                    session.Options = ReadEditor?.Invoke(root) ?? new EditorOptions();
                     var parameters = (JObject)message["params"].DeepClone();
                     var uri = new Uri(root + Path.DirectorySeparatorChar).AbsoluteUri;
                     parameters["rootUri"] = uri; parameters["rootPath"] = root;
@@ -233,7 +249,15 @@ namespace VisualSwift
             {
                 requests.TryRemove(message["id"].ToString(), out _);
                 var result = message["result"];
-                if (method == "textDocument/semanticTokens/full" || method == "textDocument/semanticTokens/range") session.MapTokens(result?["data"] as JArray);
+                if (method == "textDocument/semanticTokens/full" || method == "textDocument/semanticTokens/range")
+                {
+                    session.MapTokens(result?["data"] as JArray);
+                    if (!session.Options.AllSymbols && result is JObject tokens)
+                    {
+                        tokens["data"] = session.Options.FilterSymbols(tokens["data"] as JArray, types);
+                        tokens.Remove("resultId");
+                    }
+                }
                 else if (method == "textDocument/semanticTokens/full/delta")
                 {
                     session.MapTokens(result?["data"] as JArray);
@@ -296,6 +320,7 @@ namespace VisualSwift
             private int[] typeMap, modifierMap;
             private bool disposed;
             public string Root { get; }
+            public EditorOptions Options { get; set; } = new EditorOptions();
             public string CommandPrefix { get; }
             public Session(SwiftLspBroker owner, string root, int index, SwiftLspEndpoint endpoint)
             {

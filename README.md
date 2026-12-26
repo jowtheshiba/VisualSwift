@@ -1,6 +1,6 @@
 # VisualSwift
 
-Version **1.7.0**.
+Version **1.8.0**.
 
 Swift language support for Microsoft Visual Studio on Windows, powered by SourceKit-LSP and Swift Package Manager.
 
@@ -14,9 +14,9 @@ Build Release installers with:
 
 Packages are written to `artifacts/installers`:
 
-- `VisualSwift-1.7.0-universal.vsix` for ARM64 and x86_64.
-- `VisualSwift-1.7.0-arm64.vsix` for ARM64.
-- `VisualSwift-1.7.0-x86_64.vsix` for x86_64.
+- `VisualSwift-1.8.0-universal.vsix` for ARM64 and x86_64.
+- `VisualSwift-1.8.0-arm64.vsix` for ARM64.
+- `VisualSwift-1.8.0-x86_64.vsix` for x86_64.
 
 Choose one package, close Visual Studio, double-click the VSIX, and select the target IDE instance. All variants share one extension identity and support upgrades from earlier versions. SHA-256 checksums and package validation results are included alongside the installers. Packages are unsigned; VSIX Installer may show an unverified publisher.
 
@@ -36,7 +36,10 @@ To uninstall, open **Extensions > Manage Extensions > Installed**, select **Visu
 - Rename across files.
 - SourceKit-LSP Code Actions and compiler Fix-it through Quick Actions (`Ctrl+.`).
 - Signature Help and configurable Inlay Hints.
-- Manual Format Document and Format Selection.
+- Format Document, Format Selection and optional format on save.
+- Semantic highlighting with independent controls for types, functions and variables.
+- Optional SwiftLint checks on save with navigable warnings and errors in Error List.
+- Environment Doctor for Swift, SwiftPM, SourceKit-LSP, the formatter, LLDB, MSVC, SDKs and SwiftLint.
 - SwiftPM tests in Test Explorer (XCTest and Swift Testing).
 - **Run Swift Test** in the editor context menu runs the XCTest method or Swift Testing `@Test` function at the caret and reports the result in Test Explorer.
 - Console and library project templates with Build/Rebuild/Clean.
@@ -54,6 +57,16 @@ To uninstall, open **Extensions > Manage Extensions > Installed**, select **Visu
 Open **Extensions > Swift** for toolchain, language server, package, debug and output settings. Use the **Project** selector to inspect a specific Swift package; editor navigation also selects the corresponding project. Project folders inside solution folders are supported.
 
 For a mixed-language project, search for **Swift + C++** in **File > New > Project**. The template separates `Sources/App` and `Sources/CppMath`, imports the public `CppMath.h` header and prints `Swift + C++: 42`. SwiftPM builds both targets; Visual Studio's native C++ editor handles `.cpp` and `.h` files. F5 generates DWARF symbols for the local C/C++ targets as well as Swift. The interoperability override applies to all Swift targets, including tests; leaving it at **From Package.swift** preserves the manifest's per-target settings. C++ dependencies and the language standard remain defined in `Package.swift`.
+
+## Editor and diagnostics
+
+Open **Extensions > Swift > Editor**. Choose **Global** or **Workspace** and click **Apply** to save the displayed options. Workspace settings take precedence. **Use Global** clears the current project's editor overrides.
+
+- **Format Swift files on save** is off by default. For a saved path ending in `.swift`, VisualSwift sends the editor text to the selected toolchain's `swift-format.exe` before saving. The nearest `.swift-format` file controls formatting. If the formatter fails, times out or the buffer changes during formatting, the normal save continues without applying its result.
+- **Semantic highlighting** uses the Visual Studio theme and SourceKit-LSP symbol categories. All three groups start enabled. Applying changes to the groups restarts the language client. Clear all three to keep only syntax highlighting. The exact categories depend on the toolchain.
+- **Run SwiftLint after saving** is off by default. Download the Windows ZIP matching your architecture from [SwiftLint releases](https://github.com/realm/SwiftLint/releases), extract it and select `swiftlint.exe` with **Browse**, or add its directory to PATH before launching Visual Studio. The executable path is global. The plugin runs SwiftLint on the saved file from the package root with the project's `.swiftlint.yml` settings. Double-click a finding in **View > Error List** to navigate to the source. Resaving or closing the document clears its previous results. The plugin does not apply lint fixes.
+
+Open **Extensions > Swift > Environment Doctor** and choose **Run diagnostics** to check the saved toolchain selection. A missing optional tool only affects its associated feature. The **Output** page shows formatter and linter failures.
 
 ## Example
 
@@ -79,6 +92,7 @@ Internal Swift packages used by verification scripts live in `tools/Fixtures`.
 .\scripts\build-installers.ps1
 .\scripts\test-lsp.ps1
 .\scripts\test-lsp-recovery.ps1
+dotnet run --project tools\VisualSwift.CoreChecks -- (Split-Path (Get-Command swift.exe).Source) ("artifacts\editor-" + [guid]::NewGuid()) (Get-Command swiftlint.exe).Source
 .\scripts\test-debug.ps1
 .\scripts\test-tests.ps1
 .\scripts\test-templates.ps1 -InstanceId YOUR_INSTANCE_ID -Platform ARM64
@@ -88,7 +102,7 @@ The development VSIX is in `src\VisualSwift.VisualStudio\bin\Debug\net472`. Prob
 
 Recovery checks cover initialization callbacks, unsaved incremental edits, file creation/rename/deletion, retry limits and cancellation. They also terminate a real SourceKit-LSP process and verify recovery and new-file completion while another package's server keeps running. Adding or removing projects from the solution still reconnects the full language client; source file changes refresh only their package.
 
-The newest Signature Help, Inlay Hints, type navigation and Test Explorer additions passed LSP/core/VSTest checks. Their final IDE interaction checks remain pending because computer-use could not capture the IDE window.
+The final SwiftLint argument to CoreChecks is optional. Omit it to skip the live lint check. Use a new fixture directory for each run. The editor checks exercise formatter output, line endings, Unicode text, settings, semantic token positions, tool diagnostics and SwiftLint reports. Check save events, Error List navigation and rendered colors in Visual Studio separately.
 
 To deploy to an isolated development profile:
 

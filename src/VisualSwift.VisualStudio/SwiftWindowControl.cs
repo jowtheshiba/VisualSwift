@@ -13,7 +13,7 @@ using Newtonsoft.Json.Linq;
 
 namespace VisualSwift
 {
-    internal sealed class SwiftWindowControl : UserControl
+    internal sealed partial class SwiftWindowControl : UserControl
     {
         private readonly TextBox toolchainPath = new TextBox { MinWidth = 220 };
         private readonly ComboBox scope = new ComboBox { MinWidth = 120 };
@@ -147,6 +147,7 @@ namespace VisualSwift
             Grid.SetRow(output, 2);
             outputPage.Children.Add(output);
             AddPage("Output", outputPage);
+            AddEditorPages();
             AddPage("Hierarchy", hierarchy);
             navigation.SelectionChanged += (_, __) =>
             {
@@ -250,6 +251,7 @@ namespace VisualSwift
             displayedWorkspace = workspace;
             var selected = await Task.Run(() => SwiftSettings.Default.Read(workspace), token);
             LoadHints();
+            LoadEditor();
             scope.SelectedIndex = selected.Scope == "Workspace" ? 1 : 0;
             var resolved = await Task.Run(() => Toolchain.Resolve(workspace), token);
             toolchainPath.Text = resolved.BinDirectory;
@@ -416,7 +418,7 @@ namespace VisualSwift
             try
             {
                 var workspace = SwiftRuntime.Workspace;
-                if (!string.Equals(hintsWorkspace, workspace, StringComparison.OrdinalIgnoreCase)) LoadHints();
+                if (!string.Equals(hintsWorkspace, workspace, StringComparison.OrdinalIgnoreCase)) { LoadHints(); LoadEditor(); }
                 var selected = SwiftSettings.Default.Read(workspace);
                 var bin = Toolchain.Resolve(workspace).BinDirectory;
                 selection.Text = "Selected: " + bin + Environment.NewLine + "Source: " + selected.Scope;

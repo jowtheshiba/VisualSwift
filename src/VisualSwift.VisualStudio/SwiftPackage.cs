@@ -28,6 +28,7 @@ namespace VisualSwift
         private EnvDTE.WindowEvents windowEvents;
         private SwiftDependencyExplorer dependencyExplorer;
         private SwiftBuildConfigurationEvents buildConfigurations;
+        internal SwiftSaveEvents SaveEvents { get; private set; }
         private bool runningTest;
         internal CancellationToken DisposalTokenForDebug => DisposalToken;
         internal static SwiftPackage Instance { get; private set; }
@@ -76,6 +77,8 @@ namespace VisualSwift
             };
             if (dte != null && menu != null) dependencyExplorer = new SwiftDependencyExplorer(dte, menu, DisposalToken);
             if (dte != null) buildConfigurations = new SwiftBuildConfigurationEvents(dte, DisposalToken);
+            if (dte != null && await GetServiceAsync(typeof(SComponentModel)) is IComponentModel components)
+                SaveEvents = new SwiftSaveEvents(this, components, dte);
             debugCommands = await GetServiceAsync(typeof(SVsRegisterPriorityCommandTarget)) as IVsRegisterPriorityCommandTarget;
             if (debugCommands != null) ErrorHandler.ThrowOnFailure(debugCommands.RegisterPriorityCommandTarget(0, new SwiftDebugCommands(this), out debugCommandCookie));
             PrototypeLog.Write("Swift package initialized; debug command target=" + debugCommandCookie);
@@ -210,6 +213,7 @@ namespace VisualSwift
                 PrototypeLog.Written -= WriteOutput;
                 dependencyExplorer?.Dispose();
                 buildConfigurations?.Dispose();
+                SaveEvents?.Dispose();
                 if (debugCommandCookie != 0) debugCommands?.UnregisterPriorityCommandTarget(debugCommandCookie);
                 Instance = null;
             }

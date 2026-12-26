@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using VisualSwift;
 
-if (args.Length != 2) throw new ArgumentException("Usage: VisualSwift.CoreChecks <swift-bin> <fixture-directory>");
+if (args.Length < 2 || args.Length > 3) throw new ArgumentException("Usage: VisualSwift.CoreChecks <swift-bin> <fixture-directory> [swiftlint.exe]");
 var root = Path.GetFullPath(args[1]);
 Directory.CreateDirectory(root);
 var workspace = Path.Combine(root, "package with spaces");
@@ -51,6 +51,7 @@ try
     var hintItems = Newtonsoft.Json.Linq.JArray.Parse("[{\"kind\":1},{\"kind\":2},{}]");
     Assert(hints.Filter(hintItems).Count == 2 && new InlayHintSettings(false, true, true).Filter(hintItems).Count == 0, "Inlay hint filtering failed.");
     Assert(version.Contains("Swift version"), "Compiler validation returned no version.");
+    await EditorChecks.RunAsync(settings, swift.BinDirectory, workspace, args.ElementAtOrDefault(2));
     var fake = Toolchain.FromPath(fakeBin);
     Assert((await SwiftProcess.RunAsync(fake, "/c echo core-check", root, CancellationToken.None)).Contains("core-check"), "Process output was lost.");
     try { await SwiftProcess.RunAsync(fake, "/c exit /b 17", root, CancellationToken.None); throw new Exception("Nonzero exit was ignored."); }

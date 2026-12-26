@@ -69,6 +69,44 @@ namespace VisualSwift
             lock (gate) WriteProperty(WorkspacePath(workspace), "inlayHints", null);
         }
 
+        public EditorOptions ReadEditor(string workspace)
+        {
+            lock (gate)
+            {
+                var global = ReadDocument(globalPath);
+                var local = workspace == null ? null : ReadDocument(WorkspacePath(workspace))["editor"] as JObject;
+                var options = local ?? global["editor"] as JObject ?? new JObject();
+                return new EditorOptions
+                {
+                    Workspace = local != null,
+                    Format = options.Value<bool?>("formatOnSave") ?? false,
+                    Lint = options.Value<bool?>("lintOnSave") ?? false,
+                    Types = options.Value<bool?>("types") ?? true,
+                    Functions = options.Value<bool?>("functions") ?? true,
+                    Variables = options.Value<bool?>("variables") ?? true,
+                    // Never load an executable path from a checked-out package.
+                    Linter = global.Value<string>("swiftLintPath")
+                };
+            }
+        }
+
+        public void SaveEditor(EditorOptions options, string workspace)
+        {
+            lock (gate)
+            {
+                WriteProperty(workspace == null ? globalPath : WorkspacePath(workspace), "editor", options == null ? null : new JObject
+                {
+                    ["formatOnSave"] = options.Format, ["lintOnSave"] = options.Lint,
+                    ["types"] = options.Types, ["functions"] = options.Functions, ["variables"] = options.Variables
+                });
+            }
+        }
+
+        public void SaveLinter(string path)
+        {
+            lock (gate) WriteProperty(globalPath, "swiftLintPath", string.IsNullOrWhiteSpace(path) ? null : new JValue(path));
+        }
+
         private static JObject ReadDocument(string path) => File.Exists(path) ? JObject.Parse(File.ReadAllText(path)) : new JObject();
 
         private static string WorkspacePath(string workspace) => Path.Combine(workspace, ".vs", "VisualSwift", "settings.json");

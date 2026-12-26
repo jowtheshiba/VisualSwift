@@ -6,10 +6,31 @@ static class BrokerRecoveryChecks
 {
     public static async Task Run()
     {
+        await Highlighting();
         await ReplayAndIsolation();
         await RetryLimitAndDisposal();
         await RepeatedCrashes();
         Console.WriteLine("Broker recovery checks passed: unsaved edits, initialization callbacks, project isolation, file changes, retry limit and disposal.");
+    }
+
+    private static async Task Highlighting()
+    {
+        var fixture = new Fixture("highlighting");
+        using var broker = fixture.CreateBroker();
+        broker.ReadEditor = root => new EditorOptions { Variables = false, Functions = false, Types = root == fixture.Roots[0] };
+        await using var client = new MultiProjectChecks.BrokerClient(broker);
+        await Initialize(client);
+        var first = At(new Uri(Path.Combine(fixture.Roots[0], "main.swift")).AbsoluteUri);
+        var second = At(new Uri(Path.Combine(fixture.Roots[1], "main.swift")).AbsoluteUri);
+        foreach (var suffix in new[] { "full", "range", "full/delta" })
+        {
+            var method = "textDocument/semanticTokens/" + suffix;
+            var filtered = await client.Request(method, first);
+            Check(JToken.DeepEquals(filtered["data"], new JArray(1, 9, 6, 1, 1)) && filtered["resultId"] == null, "Incorrect filtered " + suffix);
+            var disabled = await client.Request(method, second);
+            Check(disabled["data"] is JArray { Count: 0 }, "Highlighting leaked into the second package.");
+        }
+        Console.WriteLine("Passed per-package semantic highlighting, range and delta fallback.");
     }
 
     private static async Task ReplayAndIsolation()
@@ -181,7 +202,8 @@ static class BrokerRecoveryChecks
             this.hold = hold;
             Endpoint = new SwiftLspEndpoint(new SwiftMessageInput(Receive), Output, () => { Disposed = true; Output.Complete(); });
         }
-        public void ReplyInitialize() => Reply(initializeId!, new JObject { ["capabilities"] = new JObject() });
+        public void ReplyInitialize() => Reply(initializeId!, JObject.Parse(
+            """{"capabilities":{"semanticTokensProvider":{"legend":{"tokenTypes":["variable","struct"],"tokenModifiers":["declaration"]},"full":true,"range":true}}}"""));
         private void Reply(JToken id, JToken result) => Output.Enqueue(new JObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result });
         private Task Receive(JObject message)
         {
@@ -197,6 +219,8 @@ static class BrokerRecoveryChecks
                 Output.Enqueue(new JObject { ["jsonrpc"] = "2.0", ["id"] = 77, ["method"] = "workspace/configuration", ["params"] = new JObject { ["items"] = new JArray(new JObject()) } });
             }
             else if (method == "textDocument/definition") DefinitionReceived.TrySetResult(true);
+            else if (method is "textDocument/semanticTokens/full" or "textDocument/semanticTokens/range")
+                Reply(id!, new JObject { ["resultId"] = "original", ["data"] = new JArray(1, 2, 4, 0, 0, 0, 7, 6, 1, 1) });
             else if (id != null) Reply(id, documents.DeepClone());
             else
             {
